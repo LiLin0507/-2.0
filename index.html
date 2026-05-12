@@ -1,0 +1,951 @@
+<!-- 文档类型声明：告诉浏览器这是 HTML5 文档，必须用标准模式渲染 -->
+<!doctype html>
+<!-- 根元素开始，lang="zh-CN" 表示页面主要使用中国大陆简体中文，帮助屏幕阅读器和搜索引擎理解语言 -->
+<html lang="zh-CN">
+ <!-- head 区域：存放元数据、页面标题、样式等不可见信息 -->
+ <head>
+  <!-- 字符集声明：utf-8 支持全球大多数文字，防止乱码 -->
+  <meta charset="UTF-8">
+  <!-- viewport 视口设置：让页面在手机上不自缩放，宽度等于设备宽度，初始缩放 1.0，禁止用户手动缩放，并适配 iPhone 刘海屏的安全区 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <!-- 页面标题，显示在浏览器标签页上 -->
+  <title>快粘</title>
+  <!-- 内部样式表开始：这里写 CSS，专门管页面的外观 -->
+  <style>
+   /* ========== 全局框架 ========== */
+   /* 设置 html 根元素的字体大小，默认为 16px，稍后会被 JS 动态修改以实现全局字体缩放 */
+   html {
+     font-size: 16px;
+   }
+   /* body 全局样式：去内外边距，设置浅灰背景，使用系统字体栈，让文字在不同设备上都好看 */
+   body {
+     margin: 0;
+     padding: 0;
+     background-color: #f0f0f0;
+     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+   }
+   /* 应用容器：模拟手机屏幕，最大宽度 400px，高度撑满视口，居中，白色背景，超出内容隐藏，添加微小阴影 */
+   .app-container {
+     max-width: 400px;
+     width: 100%;
+     height: 100vh;
+     margin: 0 auto;
+     background-color: #ffffff;
+     position: relative;
+     overflow: hidden;
+     box-shadow: 0 0 20px rgba(0,0,0,0.05);
+   }
+   /* ========== 页面切换 ========== */
+   /* 每个页面层：绝对定位填满容器（除底部导航栏高度 50px），垂直可滚动，内边距 16px，切换时有透明度和位移动画 */
+   .page {
+     position: absolute;
+     top: 0;
+     left: 0;
+     right: 0;
+     bottom: 50px;
+     overflow-y: auto;
+     padding: 16px;
+     padding-bottom: 20px;
+     transition: opacity 0.25s ease, transform 0.25s ease;
+     opacity: 1;
+     transform: translateX(0);
+     background: #ffffff;
+   }
+   /* 非激活页面：透明，向右偏移 20px，并禁止鼠标/触摸事件（让用户看不到也点不到） */
+   .page:not(.active) {
+     opacity: 0;
+     transform: translateX(20px);
+     pointer-events: none;
+   }
+   /* 激活页面：显示，归位 */
+   .page.active {
+     opacity: 1;
+     transform: translateX(0);
+     display: block;
+   }
+   /* ========== 导航栏 ========== */
+   /* 底部导航栏：绝对定位在容器底部，高度 50px，白色背景，上边框，flex 布局平均分配按钮 */
+   .bottom-nav {
+     position: absolute;
+     bottom: 0;
+     left: 0;
+     right: 0;
+     background-color: #ffffff;
+     border-top: 1px solid #e0e0e0;
+     display: flex;
+     justify-content: space-around;
+     align-items: center;
+     height: 50px;
+     padding: 0 10px;
+     z-index: 10;
+   }
+   /* 导航按钮基础样式：去边框背景，灰色文字，一定内边距，鼠标变手形，过渡动画 */
+   .bottom-nav button {
+     border: none;
+     background: none;
+     outline: none;
+     font-size: 0.875rem;
+     color: #888888;
+     padding: 8px 16px;
+     cursor: pointer;
+     transition: color 0.2s, font-weight 0.2s;
+     font-weight: 500;
+   }
+   /* 导航按钮激活状态：文字变主题色，加粗 */
+   .bottom-nav button.active {
+     color: #91A7FF;
+     font-weight: bold;
+   }
+   /* ========== 主页 ========== */
+   /* 主页标题样式 */
+   .home-page h1 {
+     font-size: 1.5rem;
+     color: #333333;
+     text-align: center;
+     margin: 20px 0 8px;
+   }
+   /* 计数器文字区域：居中，灰色小字 */
+   .home-page .counters {
+     text-align: center;
+     font-size: 0.875rem;
+     color: #888888;
+     margin: 0 0 4px;
+   }
+   /* 计数器数字高亮为主题色 */
+   .home-page .counters span {
+     font-weight: bold;
+     color: #91A7FF;
+   }
+   /* 时间显示：居中，更小的浅灰字 */
+   .home-page .time-display {
+     text-align: center;
+     font-size: 0.8125rem;
+     color: #aaaaaa;
+     margin: 0 0 16px;
+   }
+   /* 主页文本编辑区：宽度 100%，最小高度 160px，圆角，允许垂直拉伸，外边框过渡 */
+   .home-page textarea {
+     width: 100%;
+     min-height: 160px;
+     padding: 12px;
+     font-size: 1rem;
+     border: 1px solid #e0e0e0;
+     border-radius: 10px;
+     resize: vertical;
+     box-sizing: border-box;
+     margin-bottom: 12px;
+     outline: none;
+     transition: border-color 0.2s;
+   }
+   /* 文本框获得焦点时，边框变主题色 */
+   .home-page textarea:focus {
+     border-color: #91A7FF;
+   }
+   /* 按钮组：flex 排列，按钮之间间隔 10px */
+   .home-page .button-group {
+     display: flex;
+     gap: 10px;
+   }
+   /* 主页按钮通用：等分剩余空间，大内边距，大字号加粗，圆角 */
+   .home-page button {
+     flex: 1;
+     padding: 12px 0;
+     font-size: 1rem;
+     font-weight: bold;
+     border: none;
+     border-radius: 10px;
+     cursor: pointer;
+     transition: background-color 0.2s, transform 0.1s;
+   }
+   /* 保存按钮：主题色背景白色文字 */
+   .home-page .save-btn {
+     background-color: #91A7FF;
+     color: #ffffff;
+   }
+   /* 保存按钮按下的瞬间：变深，略微缩小 */
+   .home-page .save-btn:active {
+     background-color: #7b8fd9;
+     transform: scale(0.97);
+   }
+   /* 粘贴按钮：透明背景，主题色文字和边框 */
+   .home-page .paste-btn {
+     background-color: transparent;
+     color: #91A7FF;
+     border: 1px solid #91A7FF;
+   }
+   /* 粘贴按钮按下瞬间：淡紫背景，微缩 */
+   .home-page .paste-btn:active {
+     background-color: #f0f4ff;
+     transform: scale(0.97);
+   }
+   /* ========== 历史页面 ========== */
+   /* 历史页面标题 */
+   .history-page h2 {
+     font-size: 1.375rem;
+     color: #333333;
+     margin: 20px 0 8px;
+     padding-left: 4px;
+   }
+   /* 清空全部按钮：靠右，去边框底，灰色小字，悬停变红 */
+   .history-page .clear-all-btn {
+     display: block;
+     margin-left: auto;
+     margin-bottom: 12px;
+     background: none;
+     border: none;
+     color: #999999;
+     font-size: 0.875rem;
+     cursor: pointer;
+     padding: 4px 8px;
+     transition: color 0.2s;
+   }
+   .history-page .clear-all-btn:hover {
+     color: #ff4444;
+   }
+   /* 历史列表：纵向 flex，卡片间距 10px */
+   .history-list {
+     display: flex;
+     flex-direction: column;
+     gap: 10px;
+   }
+   /* 卡片容器：相对定位，圆角，超出的删除按钮部分被隐藏，轻微阴影 */
+   .history-card {
+     position: relative;
+     border-radius: 12px;
+     overflow: hidden;
+     box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+     background: transparent;
+   }
+   /* 可滑动的内容层：相对定位，z 轴在上，浅色背景，圆角，内边距，左滑时会平移动画 */
+   .card-content {
+     position: relative;
+     z-index: 2;
+     background-color: rgba(145,167,255,0.06);
+     border-radius: 12px;
+     padding: 14px;
+     transition: transform 0.3s ease;
+   }
+   /* 卡片内容第一段（文本预览）：最多显示两行，超出显示省略号 */
+   .card-content p:first-child {
+     font-size: 0.9375rem;
+     color: #333333;
+     margin: 0 0 6px;
+     line-height: 1.4;
+     display: -webkit-box;
+     -webkit-line-clamp: 2;
+     -webkit-box-orient: vertical;
+     overflow: hidden;
+   }
+   /* 卡片内容第二段（时间）：小号浅灰字 */
+   .card-content p:last-child {
+     font-size: 0.75rem;
+     color: #aaaaaa;
+     margin: 0;
+   }
+   /* 删除按钮：绝对定位在卡片右侧，宽 60px，半透明背景，红字，z-index 低于内容层，初始被内容层遮挡（左滑才露出） */
+   .delete-btn {
+     position: absolute;
+     right: 0;
+     top: 0;
+     bottom: 0;
+     width: 60px;
+     background-color: #ededed;
+     color: #ff0000;
+     border: none;
+     font-size: 0.875rem;
+     cursor: pointer;
+     transition: background-color 0.2s;
+     z-index: 1;
+     border-radius: 0 10px 10px 0;
+     display: flex;
+     align-items: center;
+     justify-content: center;
+   }
+   /* 删除按钮被按下时：背景变深红 */
+   .delete-btn:active {
+     background-color: #e84118;
+   }
+   /* 空状态提示：居中，浅灰字，上面有个大剪切板图标 */
+   .empty-tip {
+     text-align: center;
+     color: #bbbbbb;
+     padding: 40px 0;
+     font-size: 0.875rem;
+   }
+   /* 空状态提示前面的图标（📋）通过伪元素显示 */
+   .empty-tip::before {
+     content: "📋";
+     display: block;
+     font-size: 2.25rem;
+     margin-bottom: 8px;
+   }
+   /* ========== 设置页面 ========== */
+   /* 设置页面标题 */
+   .settings-page h2 {
+     font-size: 1.375rem;
+     color: #333333;
+     margin: 20px 0 16px;
+     padding-left: 4px;
+   }
+   /* 设置项容器：浅灰背景，圆角，下外边距 */
+   .setting-item {
+     margin-bottom: 20px;
+     padding: 12px;
+     background-color: #fafafa;
+     border-radius: 10px;
+   }
+   /* 设置项小标题 */
+   .setting-item h3 {
+     font-size: 0.9375rem;
+     color: #555555;
+     margin: 0 0 10px;
+   }
+   /* 滑块控件：宽度 100%，细条，灰底，圆角，去默认样式 */
+   .setting-item input[type="range"] {
+     width: 100%;
+     height: 6px;
+     background: #e0e0e0;
+     border-radius: 3px;
+     outline: none;
+     -webkit-appearance: none;
+     appearance: none;
+     margin-bottom: 8px;
+   }
+   /* 滑块的圆形拖动手柄：主题色背景，白色阴影，变成手形 */
+   .setting-item input[type="range"]::-webkit-slider-thumb {
+     -webkit-appearance: none;
+     appearance: none;
+     width: 20px;
+     height: 20px;
+     background: #91A7FF;
+     border-radius: 50%;
+     cursor: pointer;
+     box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+   }
+   /* 字体大小显示值：右对齐，灰色小字 */
+   .setting-item .font-value {
+     font-size: 0.875rem;
+     color: #888888;
+     text-align: right;
+     display: block;
+   }
+   /* 颜色选项容器：水平排列，间距 12px */
+   .color-options {
+     display: flex;
+     gap: 12px;
+     align-items: center;
+   }
+   /* 颜色按钮：圆形，直径 36px，边框透明，可点击，悬停放大 */
+   .color-options button {
+     width: 36px;
+     height: 36px;
+     border-radius: 50%;
+     border: 2px solid transparent;
+     cursor: pointer;
+     transition: border-color 0.2s, transform 0.1s;
+     font-size: 0;
+     padding: 0;
+   }
+   .color-options button:hover {
+     transform: scale(1.1);
+   }
+   /* 被选中的颜色按钮：白色边框，外围有主题色光环 */
+   .color-options button.selected {
+     border-color: #ffffff;
+     box-shadow: 0 0 0 2px #91A7FF;
+   }
+   /* 语言下拉框：全宽，内边距，圆角边框，去默认箭头（appearance: none），可点 */
+   .setting-item select {
+     width: 100%;
+     padding: 10px;
+     font-size: 0.9375rem;
+     border: 1px solid #e0e0e0;
+     border-radius: 8px;
+     background-color: white;
+     color: #333333;
+     outline: none;
+     appearance: none;
+     cursor: pointer;
+   }
+   /* 关于区块：上边有分隔线，顶部留白 */
+   .settings-page .about-section {
+     margin-top: 30px;
+     padding-top: 16px;
+     border-top: 1px solid #e0e0e0;
+   }
+   /* 关于文字：小号浅灰 */
+   .about-section p {
+     font-size: 0.8125rem;
+     color: #aaaaaa;
+     margin: 4px 0;
+   }
+   /* ========== 微调与动画 ========== */
+   /* 所有按钮（全局）按下时微微缩小，有过渡 */
+   button:active {
+     transform: scale(0.96);
+     transition: transform 0.1s;
+   }
+   /* 主页按钮的按下效果稍微不同，保留原有设计（scale: 0.97） */
+   .home-page button:active {
+     transform: scale(0.97);
+   }
+  </style>
+ </head>
+ <!-- body 可见内容开始 -->
+ <body>
+  <!-- 应用主容器，模拟手机尺寸 -->
+  <div class="app-container">
+   <!-- ==================== 主页 ==================== -->
+   <!-- 主页面板，初始为激活状态 -->
+   <div class="home-page page active">
+    <!-- 主标题 -->
+    <h1>粘贴板</h1>
+    <!-- 复制计数显示 -->
+    <p class="counters"><span class="total-label">总复制：</span><span>0</span> 次 ｜ <span class="today-label">日复制：</span><span>0</span> 次</p>
+    <!-- 实时时间显示 -->
+    <p class="time-display">加载中...</p>
+    <!-- 文本输入/粘贴区域 -->
+    <textarea placeholder="在这里输入或粘贴文本..."></textarea>
+    <!-- 按钮组：保存和粘贴 -->
+    <div class="button-group">
+     <button class="save-btn">点击保存</button>
+     <button class="paste-btn">点击粘贴</button>
+    </div>
+   </div>
+   <!-- ==================== 历史页面 ==================== -->
+   <!-- 历史记录面板，默认非激活 -->
+   <div class="history-page page">
+    <h2>历史记录</h2>
+    <!-- 清空全部按钮 -->
+    <button class="clear-all-btn">清空全部</button>
+    <!-- 历史列表容器 -->
+    <div class="history-list">
+     <!-- 空状态提示，当没有记录时显示 -->
+     <p class="empty-tip">暂无历史记录</p>
+    </div>
+   </div>
+   <!-- ==================== 设置页面 ==================== -->
+   <!-- 设置面板 -->
+   <div class="settings-page page">
+    <h2>设置</h2>
+    <!-- 字体大小设置项 -->
+    <div class="setting-item">
+     <h3>字体大小</h3>
+     <input type="range" min="12" max="24" value="16"> <span class="font-value">当前：17px</span>
+    </div>
+    <!-- 主题配色设置项 -->
+    <div class="setting-item">
+     <h3>主题配色</h3>
+     <div class="color-options">
+      <button class="selected" data-color="#91A7FF" style="background-color: #91A7FF;">蓝</button>
+      <button data-color="#7FB069" style="background-color: #7FB069;">绿</button>
+      <button data-color="#FF9F1C" style="background-color: #FF9F1C;">橙</button>
+      <button data-color="#EF476F" style="background-color: #EF476F;">红</button>
+     </div>
+    </div>
+    <!-- 语言选择设置项 -->
+    <div class="setting-item">
+     <h3>语言</h3>
+     <select>
+      <option value="zh-CN">中文</option>
+      <option value="en">English</option>
+     </select>
+    </div>
+    <!-- 关于区块 -->
+    <div class="setting-item about-section">
+     <h3>关于</h3>
+     <p>版本：1.0.0</p>
+     <p>粘贴板 - 简单高效的文本管理工具</p>
+    </div>
+   </div>
+   <!-- ==================== 底部导航栏 ==================== -->
+   <nav class="bottom-nav">
+    <button class="active" data-page="home">主页</button>
+    <button data-page="history">历史</button>
+    <button data-page="settings">设置</button>
+   </nav>
+  </div>
+  <!-- JavaScript 脚本，放在 body 最底部，保证 HTML 元素加载完再执行 -->
+  <script>
+   // 监听整个文档的 DOM 内容加载完成事件，确保所有元素都能被正确选中
+   window.addEventListener('DOMContentLoaded', function() {
+     // ========== 导航切换 ==========
+     // 获取所有底部导航按钮
+     var navButtons = document.querySelectorAll('.bottom-nav button');
+     // 获取所有页面面板
+     var pages = document.querySelectorAll('.page');
+
+     // 为每个导航按钮绑定点击事件
+     navButtons.forEach(function(button) {
+       button.addEventListener('click', function() {
+         // 读取被点击按钮的 data-page 属性，确定要切换到哪个页面
+         var pageName = button.getAttribute('data-page');
+         // 移除所有导航按钮的 active 类
+         navButtons.forEach(function(btn) { btn.classList.remove('active'); });
+         // 为当前按钮添加 active 类，表示选中
+         button.classList.add('active');
+         // 隐藏所有页面
+         pages.forEach(function(page) { page.classList.remove('active'); });
+         // 根据 pageName 显示对应的页面面板
+         if (pageName === 'home') {
+           document.querySelector('.home-page').classList.add('active');
+         } else if (pageName === 'history') {
+           document.querySelector('.history-page').classList.add('active');
+         } else if (pageName === 'settings') {
+           document.querySelector('.settings-page').classList.add('active');
+         }
+         // 保持当前激活按钮的文字颜色为主题色（确保切换后颜色不丢失）
+         button.style.color = currentTheme;
+         // 切换页面时，把所有历史卡片的左滑位置重置
+         resetAllCardPositions();
+       });
+     });
+
+     // ========== 动态时间 ==========
+     // 获取主页的时间显示元素
+     var timeDisplay = document.querySelector('.time-display');
+     // 更新时间的函数：拼接年-月-日 时:分:秒，并显示在页面上
+     function updateTime() {
+       var now = new Date();
+       // 补零函数：数字小于 10 就在前面加 '0'
+       var pad = function(n) { return n < 10 ? '0' + n : n; };
+       timeDisplay.textContent = now.getFullYear() + '-' + pad(now.getMonth()+1) + '-' + pad(now.getDate()) + ' ' +
+                                 pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+     }
+     // 立即执行一次，显示当前时间
+     updateTime();
+     // 每秒执行一次 updateTime，实现时间走动
+     setInterval(updateTime, 1000);
+
+     // ========== 历史记录管理 ==========
+     // 主页的文本输入框
+     var textInput = document.querySelector('.home-page textarea');
+     // 保存按钮
+     var saveButton = document.querySelector('.save-btn');
+     // 历史列表容器
+     var historyList = document.querySelector('.history-list');
+     // 历史记录数组，从 localStorage 读取
+     var historyItems = [];
+
+     // 从 localStorage 加载历史记录
+     function loadHistory() {
+       var saved = localStorage.getItem('clipboardHistory');
+       // 如果存在已保存的数据，就解析成数组，否则用空数组
+       historyItems = saved ? JSON.parse(saved) : [];
+     }
+     // 将历史记录数组保存到 localStorage
+     function saveHistory() {
+       localStorage.setItem('clipboardHistory', JSON.stringify(historyItems));
+     }
+     // 获取当前时间字符串，格式为 "前缀 HH:MM"，前缀由语言决定，默认 "今天 "
+     function getCurrentTime() {
+       var now = new Date();
+       var hours = now.getHours();
+       var minutes = now.getMinutes();
+       if (hours < 10) hours = '0' + hours;
+       if (minutes < 10) minutes = '0' + minutes;
+       var prefix = window.timePrefix || '今天 ';
+       return prefix + hours + ':' + minutes;
+     }
+     // 渲染历史列表：清空容器，然后根据 historyItems 动态生成卡片
+     function renderHistory() {
+       historyList.innerHTML = '';
+       // 如果没有记录，显示空状态提示
+       if (historyItems.length === 0) {
+         historyList.innerHTML = '<p class="empty-tip">' + (window.currentLangText && window.currentLangText.emptyTip || '暂无历史记录') + '</p>';
+         return;
+       }
+       // 循环历史记录数组，逐一创建卡片
+       for (var i = 0; i < historyItems.length; i++) {
+         var item = historyItems[i];
+         var card = document.createElement('div');
+         card.className = 'history-card';
+         card.setAttribute('data-id', item.id);
+         // 预览文本超过 100 字符则截断并加 "..."
+         var preview = item.content.length > 100 ? item.content.substring(0, 100) + '...' : item.content;
+         // 卡片内部 HTML：内容层 + 删除按钮
+         card.innerHTML = '<div class="card-content">' +
+                           '<p>' + preview + '</p>' +
+                           '<p>' + item.time + '</p>' +
+                          '</div>' +
+                          '<button class="delete-btn">' + (window.currentLangText && window.currentLangText.deleteBtn || '删除') + '</button>';
+         historyList.appendChild(card);
+       }
+       // 新卡片渲染后，应用当前主题颜色到卡片背景
+       applyCardBackgrounds();
+     }
+
+     // 保存按钮点击事件
+     saveButton.addEventListener('click', function() {
+       var text = textInput.value.trim();
+       // 如果内容为空，弹出提示并停止
+       if (text === '') { alert('请先输入文字再保存'); return; }
+       // 将新记录添加到数组最前面（unshift）
+       historyItems.unshift({ id: Date.now().toString(), content: text, time: getCurrentTime() });
+       // 保存到本地存储
+       saveHistory();
+       // 增加复制计数器（注意：这里保存操作也算一次复制？原逻辑如此，保留不变）
+       incrementCounters();
+       // 清空输入框
+       textInput.value = '';
+       // 重新渲染历史列表
+       renderHistory();
+     });
+
+     // 初始化：加载历史记录并渲染
+     loadHistory();
+     renderHistory();
+
+     // ========== 复制与计数器 ==========
+     // 粘贴按钮
+     var pasteButton = document.querySelector('.paste-btn');
+     // 总复制次数显示 span
+     var totalCountSpan = document.querySelector('.counters span:nth-child(2)');
+     // 今日复制次数显示 span
+     var todayCountSpan = document.querySelector('.counters span:nth-child(4)');
+     // 计数变量
+     var totalCount = 0, todayCount = 0, lastDate = '';
+
+     // 从 localStorage 加载计数数据
+     function loadCounters() {
+       var saved = localStorage.getItem('clipboardCounters');
+       if (saved) {
+         var counters = JSON.parse(saved);
+         totalCount = counters.total || 0;
+         lastDate = counters.lastDate || '';
+         // 如果上次记录日期不是今天，则今日计数归零
+         todayCount = (lastDate === new Date().toDateString()) ? (counters.today || 0) : 0;
+       } else {
+         lastDate = new Date().toDateString();
+       }
+       updateCounterDisplay();
+     }
+     // 保存计数数据到 localStorage
+     function saveCounters() {
+       localStorage.setItem('clipboardCounters', JSON.stringify({ total: totalCount, today: todayCount, lastDate: lastDate }));
+     }
+     // 更新页面上的计数显示
+     function updateCounterDisplay() {
+       totalCountSpan.textContent = totalCount;
+       todayCountSpan.textContent = todayCount;
+     }
+     // 增加计数：先判断是否跨天，然后总次数+1，今日次数+1，存储并更新显示
+     function incrementCounters() {
+       var todayStr = new Date().toDateString();
+       if (lastDate !== todayStr) { todayCount = 0; lastDate = todayStr; }
+       totalCount++; todayCount++;
+       updateCounterDisplay();
+       saveCounters();
+     }
+     // 将文字复制到剪贴板（现代 API，优先使用 navigator.clipboard）
+     function copyTextToClipboard(text) {
+       if (navigator.clipboard && window.isSecureContext) {
+         navigator.clipboard.writeText(text).then(incrementCounters).catch(function() { fallbackCopy(text); });
+       } else {
+         // 不支持时用老方法
+         fallbackCopy(text);
+       }
+     }
+     // 降级复制方案：创建隐藏 textarea，选中并执行 copy 命令
+     function fallbackCopy(text) {
+       var textarea = document.createElement('textarea');
+       textarea.value = text; textarea.style.position = 'fixed'; textarea.style.left = '-9999px';
+       document.body.appendChild(textarea);
+       textarea.select();
+       try { document.execCommand('copy'); incrementCounters(); } catch (e) { alert('复制失败，请手动复制'); }
+       document.body.removeChild(textarea);
+     }
+     // 粘贴按钮点击事件：读取剪贴板内容并填到输入框
+     pasteButton.addEventListener('click', async function() {
+       try {
+         const text = await navigator.clipboard.readText();
+         if (!text || text.trim() === '') {
+           alert('剪贴板中没有文本可粘贴');
+           return;
+         }
+         textInput.value = text;
+       } catch (e) {
+         alert('无法自动粘贴，请手动长按输入框操作');
+       }
+     });
+     // 初始化计数器
+     loadCounters();
+
+     // ========== 清空 & 左滑删除 ==========
+     // 清空全部按钮
+     var clearAllButton = document.querySelector('.clear-all-btn');
+     clearAllButton.addEventListener('click', function() {
+       if (historyItems.length === 0) { alert('没有历史记录可清空'); return; }
+       // 确认后清空数组并更新
+       if (confirm('确定要清空所有历史记录吗？')) { historyItems = []; saveHistory(); renderHistory(); }
+     });
+
+     // 历史列表的点击事件（事件代理）：处理删除按钮和卡片点击复制
+     historyList.addEventListener('click', function(event) {
+       // 找到最近的 .history-card 父元素
+       var card = event.target.closest('.history-card');
+       if (!card) return;
+       // 获取卡片的数据 id
+       var id = card.getAttribute('data-id');
+       // 如果点击的是删除按钮（或其内部元素）
+       if (event.target.closest('.delete-btn')) {
+         // 从数组中过滤掉该 id 的记录
+         historyItems = historyItems.filter(function(item) { return item.id !== id; });
+         saveHistory();
+         renderHistory();
+         return;
+       }
+       // 否则视为点击卡片主体，执行复制操作
+       var item = historyItems.find(function(h) { return h.id === id; });
+       if (item) {
+         // 复制内容
+         copyTextToClipboard(item.content);
+         // 创建轻提示 Toast：半透明黑底白字，居中顶部，2 秒后消失
+         var tip = document.createElement('div');
+         tip.textContent = '已复制到剪贴板';
+         tip.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%);' +
+           'background:#000;color:#fff;padding:8px 20px;border-radius:20px;' +
+           'font-size:14px;z-index:9999;opacity:0;transition:opacity 0.3s;pointer-events:none;';
+         document.body.appendChild(tip);
+         // 显示动画
+         requestAnimationFrame(function() { tip.style.opacity = '1'; });
+         // 2 秒后淡出并移除
+         setTimeout(function() {
+           tip.style.opacity = '0';
+           setTimeout(function() { document.body.removeChild(tip); }, 300);
+         }, 2000);
+       }
+     });
+
+     // ========== 左滑手势（修复为移动 .card-content）==========
+     // 触摸起始 X 坐标、当前 X 坐标、当前被滑动的卡片
+     var touchStartX = 0, touchCurrentX = 0, swipeCard = null;
+
+     // 触摸开始：记录起始 X 和卡片
+     historyList.addEventListener('touchstart', function(event) {
+       swipeCard = event.target.closest('.history-card');
+       if (swipeCard) {
+         touchStartX = event.touches[0].clientX;
+         // 重置所有卡片位置，保证同时只有一个卡片打开
+         resetAllCardPositions();
+       }
+     }, { passive: true }); // passive: true 提升滚动性能
+
+     // 触摸移动：计算手指滑动的水平距离，并平移内容层
+     historyList.addEventListener('touchmove', function(event) {
+       if (!swipeCard) return;
+       touchCurrentX = event.touches[0].clientX;
+       var diffX = touchStartX - touchCurrentX;
+       // 只处理向左滑动且距离不超过 60px（删除按钮宽度）
+       if (diffX > 0 && diffX <= 60) {
+         var content = swipeCard.querySelector('.card-content');
+         if (content) {
+           content.style.transition = 'none'; // 拖动时不要动画
+           content.style.transform = 'translateX(-' + diffX + 'px)';
+         }
+       }
+     }, { passive: true });
+
+     // 触摸结束：根据滑动距离决定是露出删除按钮还是归位
+     historyList.addEventListener('touchend', function() {
+       if (!swipeCard) return;
+       var diffX = touchStartX - touchCurrentX;
+       var content = swipeCard.querySelector('.card-content');
+       if (content) {
+         content.style.transition = 'transform 0.3s ease';
+         // 滑动超过 30px 则吸附到 -60px（完全露出删除按钮），否则回到 0
+         if (diffX > 30) {
+           content.style.transform = 'translateX(-60px)';
+         } else {
+           content.style.transform = 'translateX(0)';
+         }
+       }
+       swipeCard = null;
+     });
+
+     // 重置所有卡片内容层的位置到 0
+     function resetAllCardPositions() {
+       document.querySelectorAll('.card-content').forEach(function(content) {
+         content.style.transition = 'transform 0.3s ease';
+         content.style.transform = 'translateX(0)';
+       });
+     }
+
+     // 点击页面其他区域（非卡片）时，也重置所有卡片位置
+     document.addEventListener('click', function(event) {
+       if (!event.target.closest('.history-card')) {
+         resetAllCardPositions();
+       }
+     });
+
+     // ========== 设置功能（核心修复：修改 html 根字体大小）==========
+     // 字体大小滑块
+     var fontSizeSlider = document.querySelector('.setting-item input[type="range"]');
+     // 字体大小显示文字
+     var fontSizeDisplay = document.querySelector('.font-value');
+     // 所有颜色按钮
+     var colorButtons = document.querySelectorAll('.color-options button');
+     // 语言下拉框
+     var languageSelect = document.querySelector('.setting-item select');
+     // 当前主题色、字体大小、语言全局变量
+     var currentTheme = '#91A7FF';
+     var currentFontSize = 16;
+     var currentLanguage = 'zh-CN';
+
+     // 从 localStorage 加载设置
+     function loadSettings() {
+       var saved = localStorage.getItem('appSettings');
+       if (saved) {
+         var settings = JSON.parse(saved);
+         currentTheme = settings.theme || '#91A7FF';
+         currentFontSize = settings.fontSize || 16;
+         currentLanguage = settings.language || 'zh-CN';
+       }
+       applyAllSettings();
+     }
+     // 保存当前设置到 localStorage
+     function saveAllSettings() {
+       localStorage.setItem('appSettings', JSON.stringify({
+         theme: currentTheme, fontSize: currentFontSize, language: currentLanguage
+       }));
+     }
+     // 一次性应用所有设置：主题色、字体大小、语言翻译
+     function applyAllSettings() {
+       applyTheme(currentTheme);
+       // 同步滑块和显示值
+       fontSizeSlider.value = currentFontSize;
+       fontSizeDisplay.textContent = (window.currentLangText && window.currentLangText.fontSizeCurrent || '当前：') + currentFontSize + 'px';
+       // 修改 html 根元素的字体大小，全局生效（因为其他元素使用 rem 单位）
+       document.documentElement.style.fontSize = currentFontSize + 'px';
+       // 设置语言选择框的选中项
+       languageSelect.value = currentLanguage;
+       // 根据语言翻译整个页面
+       translatePage(currentLanguage);
+     }
+     // 应用主题颜色：修改多个元素的颜色、边框、背景等
+     function applyTheme(color) {
+       currentTheme = color;
+       // 当前激活导航按钮的颜色
+       var activeNavBtn = document.querySelector('.bottom-nav button.active');
+       if (activeNavBtn) activeNavBtn.style.color = color;
+       // 保存按钮背景色
+       var saveBtn = document.querySelector('.save-btn');
+       if (saveBtn) saveBtn.style.backgroundColor = color;
+       // 粘贴按钮文字和边框颜色
+       var pasteBtn = document.querySelector('.paste-btn');
+       if (pasteBtn) { pasteBtn.style.color = color; pasteBtn.style.borderColor = color; }
+       // 计数器数字颜色
+       document.querySelectorAll('.counters span').forEach(function(s) { s.style.color = color; });
+       // 动态插入或更新主题相关样式：文本框聚焦边框、滑块手柄、卡片背景左侧边框等
+       var themeStyle = document.getElementById('theme-style');
+       if (!themeStyle) { themeStyle = document.createElement('style'); themeStyle.id = 'theme-style'; document.head.appendChild(themeStyle); }
+       themeStyle.textContent = '.home-page textarea:focus { border-color: ' + color + '; }';
+       var sliderStyle = document.getElementById('slider-style');
+       if (!sliderStyle) { sliderStyle = document.createElement('style'); sliderStyle.id = 'slider-style'; document.head.appendChild(sliderStyle); }
+       sliderStyle.textContent = '.setting-item input[type="range"]::-webkit-slider-thumb { background: ' + color + '; }';
+       // 更新卡片背景风格（传入颜色，内部处理为左侧边框）
+       applyCardBackgrounds(color);
+       // 设置颜色选择器中选中按钮外围光环
+       var selectedBtn = document.querySelector('.color-options button.selected');
+       if (selectedBtn) selectedBtn.style.boxShadow = '0 0 0 2px ' + color;
+     }
+
+     // 统一更新卡片内容背景：实际设置白色背景+左侧主题色边框（原注释有误，这里按代码实际效果说明）
+     function applyCardBackgrounds(color) {
+       var bgColor = color || currentTheme;
+       document.querySelectorAll('.card-content').forEach(function(c) {
+         c.style.backgroundColor = '#ffffff';
+         c.style.color = '#e0e0e0';
+         c.style.borderLeft = '4px solid ' + bgColor;
+       });
+       // 动态调整卡片的渐变遮罩样式（为深色背景准备）
+       var gradientStyle = document.getElementById('gradient-style');
+       if (!gradientStyle) {
+         gradientStyle = document.createElement('style');
+         gradientStyle.id = 'gradient-style';
+         document.head.appendChild(gradientStyle);
+       }
+       gradientStyle.textContent = '.history-card::after { background: linear-gradient(to right, transparent, #1e1e1e); }';
+     }
+
+     // 监听字体大小滑块变化：实时更新根字体大小、显示数值并保存
+     fontSizeSlider.addEventListener('input', function() {
+       currentFontSize = this.value;
+       document.documentElement.style.fontSize = currentFontSize + 'px';
+       fontSizeDisplay.textContent = (window.currentLangText && window.currentLangText.fontSizeCurrent || '当前：') + currentFontSize + 'px';
+       saveAllSettings();
+     });
+
+     // 为每个颜色按钮绑定点击事件：切换选中状态，应用主题色并保存
+     colorButtons.forEach(function(btn) {
+       btn.addEventListener('click', function() {
+         colorButtons.forEach(function(b) { b.classList.remove('selected'); });
+         this.classList.add('selected');
+         applyTheme(this.getAttribute('data-color'));
+         saveAllSettings();
+       });
+     });
+
+     // 语言下拉框切换事件：更新全局语言变量，翻译页面，保存设置，并重新渲染历史记录（按钮文字会变）
+     languageSelect.addEventListener('change', function() {
+       currentLanguage = this.value;
+       translatePage(currentLanguage);
+       saveAllSettings();
+       renderHistory();
+     });
+
+     // 多语言翻译函数：根据语言代码替换页面所有静态文字
+     function translatePage(lang) {
+       // 定义中英文对照对象
+       var trans = (lang === 'zh-CN') ? {
+         homeTitle: '快粘', navHome: '主页', navHistory: '历史', navSettings: '设置',
+         saveBtn: '点击保存', pasteBtn: '点击粘贴',
+         historyTitle: '历史记录', clearAll: '清空全部', emptyTip: '暂无历史记录',
+         settingsTitle: '设置', fontSizeLabel: '字体大小', fontSizeCurrent: '当前：',
+         themeLabel: '主题配色', langLabel: '语言',
+         aboutLabel: '关于', versionText: '版本：2.0.0', descText: '快粘 - 一个由豆包和deepseek构成的工具',
+         deleteBtn: '删除', timePrefix: '今天 ', totalLabel: '总计复制：', todayLabel: '今日复制：'
+       } : {
+         homeTitle: 'Clipboard Assistant', navHome: 'Home', navHistory: 'History', navSettings: 'Settings',
+         saveBtn: 'Save', pasteBtn: 'Paste',
+         historyTitle: 'History', clearAll: 'Clear All', emptyTip: 'No history yet',
+         settingsTitle: 'Settings', fontSizeLabel: 'Font Size', fontSizeCurrent: 'Current: ',
+         themeLabel: 'Theme Color', langLabel: 'Language',
+         aboutLabel: 'About', versionText: 'Version: 1.0.0', descText: 'Clipboard Assistant - Simple and efficient text manager',
+         deleteBtn: 'Delete', timePrefix: 'Today ', totalLabel: 'Total: ', todayLabel: 'Today: '
+       };
+       // 逐个替换对应元素的文本内容
+       document.querySelector('.home-page h1').textContent = trans.homeTitle;
+       var navBtns = document.querySelectorAll('.bottom-nav button');
+       navBtns[0].textContent = trans.navHome; navBtns[1].textContent = trans.navHistory; navBtns[2].textContent = trans.navSettings;
+       document.querySelector('.save-btn').textContent = trans.saveBtn;
+       document.querySelector('.paste-btn').textContent = trans.pasteBtn;
+       document.querySelector('.history-page h2').textContent = trans.historyTitle;
+       document.querySelector('.clear-all-btn').textContent = trans.clearAll;
+       var emptyTip = document.querySelector('.empty-tip');
+       if (emptyTip) emptyTip.textContent = trans.emptyTip;
+       document.querySelectorAll('.delete-btn').forEach(function(btn) { btn.textContent = trans.deleteBtn; });
+       document.querySelector('.settings-page h2').textContent = trans.settingsTitle;
+       var settingItems = document.querySelectorAll('.setting-item h3');
+       settingItems[0].textContent = trans.fontSizeLabel;
+       settingItems[1].textContent = trans.themeLabel;
+       settingItems[2].textContent = trans.langLabel;
+       settingItems[3].textContent = trans.aboutLabel;
+       var aboutPs = document.querySelectorAll('.about-section p');
+       aboutPs[0].textContent = trans.versionText; aboutPs[1].textContent = trans.descText;
+       document.querySelector('.total-label').textContent = trans.totalLabel;
+       document.querySelector('.today-label').textContent = trans.todayLabel;
+       fontSizeDisplay.textContent = trans.fontSizeCurrent + currentFontSize + 'px';
+       // 存储时间前缀和当前语言文本，供其他函数使用
+       window.timePrefix = trans.timePrefix;
+       window.currentLangText = trans;
+     }
+
+     // 初始化设置：加载并应用
+     loadSettings();
+     // 额外：页面加载后应用一次卡片背景（确保主题色初始正确）
+     applyCardBackgrounds();
+   });
+  </script>
+ </body>
+</html>
