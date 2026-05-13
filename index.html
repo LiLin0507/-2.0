@@ -1,6 +1,3 @@
--<!-- 文档类型声明：告诉浏览器这是 HTML5 文档，必须用标准模式渲染 -->
-<!doctype html>
-<!-- 根元素开始，lang="zh-CN" 表示页面主要使用中国大陆简体中文，帮助屏幕阅读器和搜索引擎理解语言 -->
 <html lang="zh-CN">
  <!-- head 区域：存放元数据、页面标题、样式等不可见信息 -->
  <head>
@@ -25,7 +22,7 @@
      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
    }
    /* 应用容器：模拟手机屏幕，最大宽度 400px，高度撑满视口，居中，白色背景，超出内容隐藏，添加微小阴影 */
-   .app-container {
+    .app-container {
      max-width: 400px;
      width: 100%;
      height: 100vh;
@@ -653,18 +650,31 @@
        document.body.removeChild(textarea);
      }
      // 粘贴按钮点击事件：读取剪贴板内容并填到输入框
-     pasteButton.addEventListener('click', async function() {
-       try {
-         const text = await navigator.clipboard.readText();
-         if (!text || text.trim() === '') {
-           alert('剪贴板中没有文本可粘贴');
-           return;
-         }
-         textInput.value = text;
-       } catch (e) {
-         alert('无法自动粘贴，请手动长按输入框操作');
-       }
-     });
+    // ===== 粘贴按钮（修复离线 APK 兼容）=====
+pasteButton.addEventListener('click', function() {
+  // 1. 优先尝试现代 Clipboard API（仅 HTTPS / localhost 可用）
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.readText()
+      .then(text => {
+        if (text && text.trim() !== '') {
+          textInput.value = text;
+          return;
+        }
+        // 内容为空 → 走后备方案
+        fallbackPaste();
+      })
+      .catch(() => fallbackPaste());
+  } else {
+    // 2. 非安全上下文（如 file:// 协议、离线 APK）→ 走后备方案
+    fallbackPaste();
+  }
+});
+
+// 粘贴后备方案：聚焦输入框 + 提示用户手动长按粘贴
+function fallbackPaste() {
+  textInput.focus();
+  alert('请长按输入框，选择"粘贴"');
+     }
      // 初始化计数器
      loadCounters();
 
